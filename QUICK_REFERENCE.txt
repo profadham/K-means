@@ -1,0 +1,176 @@
+================================================================================
+QUICK REFERENCE: K-MEANS METHOD PARAMETERS
+================================================================================
+
+SYNTAX
+======
+kmeans = AdaptiveKMeans(
+    method='...',              # Parameter 1
+    k_value=...,               # Parameter 2 (for fixed only)
+    plateau_threshold=0.1,     # Optional (for plateau only)
+    max_k=10,                  # Optional
+    random_state=42            # Optional
+)
+
+PARAMETER 1: method
+================
+
+┌─────────────────────────────────────────────────────────────────┐
+│ Option A: 'second_derivative'                                   │
+├─────────────────────────────────────────────────────────────────┤
+│ What:      Finds elbow using second derivative peak             │
+│ When:      Mathematical analysis, exploratory work              │
+│ Formula:   k = argmax(d²inertia/dk²)                            │
+│ Result:    Sample1→k=3, Sample2→k=2                             │
+│                                                                  │
+│ Usage:     AdaptiveKMeans(method='second_derivative')           │
+└─────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────┐
+│ Option B: 'plateau'                                              │
+├─────────────────────────────────────────────────────────────────┤
+│ What:      Stops when % improvement < threshold                 │
+│ When:      Practical applications, tuning needed                │
+│ Formula:   k = first k where Δinertia/inertia < threshold       │
+│ Result:    Sample1→k=4 (10%), Sample2→k=3 (10%)                 │
+│                                                                  │
+│ Usage:     AdaptiveKMeans(method='plateau',                     │
+│                plateau_threshold=0.1)  # 10% threshold          │
+│                                                                  │
+│ Threshold Guide:                                                 │
+│   0.05  (5%)   → More clusters (aggressive)                     │
+│   0.10  (10%)  → Balanced (recommended)                         │
+│   0.15  (15%)  → Fewer clusters (conservative)                  │
+│   0.20+ (20%+) → Very few clusters                              │
+└─────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────┐
+│ Option C: 'fixed'                                                │
+├─────────────────────────────────────────────────────────────────┤
+│ What:      Enforces specific number of clusters                 │
+│ When:      You know/guessed the cluster count                   │
+│ Formula:   k = k_value (fixed)                                  │
+│ Result:    Returns exactly k_value clusters                     │
+│                                                                  │
+│ Usage:     AdaptiveKMeans(method='fixed', k_value=5)            │
+│                                                                  │
+│ IMPORTANT: Set max_k >= k_value                                 │
+│   ✓ AdaptiveKMeans(method='fixed', k_value=5, max_k=10)         │
+│   ✗ AdaptiveKMeans(method='fixed', k_value=5, max_k=3)          │
+└─────────────────────────────────────────────────────────────────┘
+
+PARAMETER 2: k_value
+====================
+
+Only used with method='fixed'
+
+┌─────────────────────────────────────────┐
+│ Valid Values          │ Behavior          │
+├───────────────────────┼───────────────────┤
+│ 1 to N                │ Uses that k       │
+│ None                  │ Warning + max_k   │
+│ > data_points         │ ERROR raised      │
+│ ≤ 0                   │ ERROR raised      │
+│ Float (e.g., 3.5)     │ ERROR raised      │
+│ > max_k               │ Warning + max_k   │
+└───────────────────────┴───────────────────┘
+
+QUICK EXAMPLES
+==============
+
+1. Auto-detect (Second Derivative)
+   >>> kmeans = AdaptiveKMeans()
+   >>> kmeans.fit(data)
+   >>> kmeans.get_results()['k']
+   3
+
+2. Smart threshold (Plateau at 10%)
+   >>> kmeans = AdaptiveKMeans(method='plateau', plateau_threshold=0.1)
+   >>> kmeans.fit(data)
+   >>> kmeans.get_results()['k']
+   4
+
+3. Aggressive threshold (Plateau at 5%)
+   >>> kmeans = AdaptiveKMeans(method='plateau', plateau_threshold=0.05)
+   >>> kmeans.fit(data)
+   >>> kmeans.get_results()['k']
+   5
+
+4. Fixed clusters
+   >>> kmeans = AdaptiveKMeans(method='fixed', k_value=5)
+   >>> kmeans.fit(data)
+   >>> kmeans.get_results()['k']
+   5
+
+5. With error handling
+   >>> try:
+   >>>     kmeans = AdaptiveKMeans(method='fixed', k_value=1000)
+   >>>     kmeans.fit(data)
+   >>> except ValueError as e:
+   >>>     print(f"Error: {e}")
+   Error: k_value (1000) cannot exceed number of data points (138)
+
+ERROR HANDLING QUICK REFERENCE
+===============================
+
+┌──────────────────────────────────┬─────────────────────────────┐
+│ Error Condition                  │ Exception Type              │
+├──────────────────────────────────┼─────────────────────────────┤
+│ Invalid method name              │ ValueError                  │
+│ k_value < 1                      │ ValueError                  │
+│ k_value > data points            │ ValueError                  │
+│ k_value not integer              │ TypeError                   │
+│ k_value = None (fixed method)    │ Warning (not error)         │
+│ k_value > max_k                  │ Warning (not error)         │
+│ Invalid plateau_threshold        │ Handled gracefully          │
+└──────────────────────────────────┴─────────────────────────────┘
+
+COMPARISON TABLE
+================
+
+┌────────────────┬──────────────────┬──────────────────┬──────────────┐
+│ Aspect         │ 2nd Derivative   │ Plateau (10%)    │ Fixed        │
+├────────────────┼──────────────────┼──────────────────┼──────────────┤
+│ Automation     │ Full             │ Full             │ None         │
+│ Interpretable  │ Hard             │ Very easy        │ N/A          │
+│ Tuning         │ None             │ threshold param  │ k_value      │
+│ Speed          │ Fast             │ Fast             │ Very fast    │
+│ Reproducible   │ Yes              │ Yes              │ Yes          │
+│ Best for       │ Math analysis    │ Production use   │ Known k      │
+│ Sample1 result │ k=3              │ k=4              │ k=5          │
+│ Sample2 result │ k=2              │ k=3              │ k=4          │
+└────────────────┴──────────────────┴──────────────────┴──────────────┘
+
+RECOMMENDATION FLOWCHART
+========================
+
+Do you know the number of clusters?
+  ├─ YES  → Use method='fixed', set k_value
+  │
+  └─ NO
+     ├─ Need mathematical rigor?
+     │  ├─ YES  → Use method='second_derivative'
+     │  │
+     │  └─ NO
+     │     ├─ Need to tune easily?
+     │     │  ├─ YES  → Use method='plateau', adjust threshold
+     │     │  │
+     │     │  └─ NO   → Use method='plateau' with default threshold
+
+OUTPUT ACCESS
+==============
+
+After fitting:
+  results = kmeans.get_results()
+
+Access fields:
+  results['k']         # Number of clusters
+  results['centers']   # Cluster centers (k × 2 array)
+  results['std_devs']  # Standard deviations (k × 2 array)
+  results['labels']    # Cluster assignments (n array)
+
+Also available:
+  kmeans.method_used   # Which method was applied
+  kmeans.inertias      # Inertia values for each k
+
+================================================================================

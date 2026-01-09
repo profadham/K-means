@@ -1,0 +1,196 @@
+================================================================================
+ADAPTIVE K-MEANS: METHOD PARAMETERS DOCUMENTATION
+================================================================================
+
+OVERVIEW
+--------
+The adaptive k-means algorithm now supports THREE tunable methods for 
+determining the optimal number of clusters, plus comprehensive exception 
+handling.
+
+PARAMETERS
+----------
+
+Parameter 1: method
+  Type: string
+  Valid Options:
+    a) 'second_derivative' - Find elbow using second derivative peaks
+    b) 'plateau'           - Stop when improvements plateau  
+    c) 'fixed'             - Enforce a specific number of clusters
+
+Parameter 2: k_value
+  Type: integer or None
+  Usage: 
+    - Required when method='fixed'
+    - Ignored for other methods
+    - Default: None
+
+Optional Parameter: plateau_threshold
+  Type: float (0.0 to 1.0)
+  Default: 0.1 (10%)
+  Usage: 
+    - Only used when method='plateau'
+    - Stops clustering when percentage drop < threshold
+    - Example: 0.1 means stop when drop falls below 10%
+
+Optional Parameter: max_k
+  Type: integer
+  Default: 10
+  Usage:
+    - Maximum k values to test
+    - Important for 'plateau' and 'fixed' methods
+
+================================================================================
+METHOD DETAILS
+================================================================================
+
+METHOD 1: 'second_derivative'
+-----------------------------
+Description:
+  Finds the elbow point where the rate of inertia decrease changes most rapidly.
+  Uses the second derivative of the inertia curve.
+
+How it works:
+  1. Calculates inertia for k=1 to max_k
+  2. Computes first derivative (change in inertia)
+  3. Computes second derivative (change in change)
+  4. Elbow = point with maximum second derivative
+  5. Returns k at that elbow point
+
+Characteristics:
+  ✓ Mathematically precise
+  ✓ Deterministic
+  ✗ May miss gradual transitions
+  ✗ Sensitive to sharp jumps
+
+Example Usage:
+  kmeans = AdaptiveKMeans(method='second_derivative', max_k=10)
+  kmeans.fit(data)
+  # Result: k based on second derivative peak
+
+
+METHOD 2: 'plateau'
+-------------------
+Description:
+  Stops when the percentage improvement in inertia falls below a threshold.
+  More intuitive for detecting when "most" clusters are identified.
+
+How it works:
+  1. Calculates inertia for k=1 to max_k
+  2. For each k, calculates: (inertia[k-1] - inertia[k]) / inertia[k-1]
+  3. When this percentage drop < plateau_threshold, returns k
+  4. If no plateau found, returns max_k
+
+Characteristics:
+  ✓ Intuitive interpretation
+  ✓ User-controllable threshold
+  ✓ Aligns with "diminishing returns" thinking
+  ✗ Quality depends on threshold selection
+
+Example Usage:
+  # Stop when drop falls below 10%
+  kmeans = AdaptiveKMeans(
+      method='plateau',
+      plateau_threshold=0.1,
+      max_k=10
+  )
+  kmeans.fit(data)
+  # Result: First k where improvement < 10%
+
+
+METHOD 3: 'fixed'
+-----------------
+Description:
+  Uses a fixed, user-specified number of clusters.
+  Includes robust exception handling and fallback mechanisms.
+
+How it works:
+  1. Validates k_value parameter
+  2. Performs k-means clustering with fixed k
+  3. Raises errors for invalid inputs
+  4. Falls back to max_k for edge cases
+
+Characteristics:
+  ✓ Deterministic and predictable
+  ✓ Useful when you know the number of clusters
+  ✓ Full exception handling
+  ✗ Requires prior knowledge of k
+  ✗ No automatic detection
+
+Example Usage:
+  kmeans = AdaptiveKMeans(method='fixed', k_value=5, max_k=10)
+  kmeans.fit(data)
+  # Result: Exactly 5 clusters
+
+
+EXCEPTION HANDLING FOR 'fixed' METHOD
+======================================
+
+1. k_value = None
+   Exception Type: Warning (no exception raised)
+   Fallback: Uses max_k
+   Message: "method='fixed' but k_value is None. Using max_k."
+
+2. k_value not an integer (e.g., 3.5)
+   Exception Type: TypeError
+   Message: "k_value must be an integer, got <class 'float'>"
+
+3. k_value < 1 (e.g., -5, 0)
+   Exception Type: ValueError
+   Message: "k_value must be >= 1, got -5"
+
+4. k_value > number of data points
+   Exception Type: ValueError
+   Message: "k_value (1000) cannot exceed number of data points (138)"
+
+5. k_value > max_k (e.g., k_value=15, max_k=10)
+   Exception Type: Warning (no exception raised)
+   Fallback: Uses max_k
+   Message: "k_value (15) exceeds max_k (10). Need to increase max_k. Using max_k=10 instead."
+
+OTHER EXCEPTION HANDLING
+=========================
+
+Invalid method parameter:
+   Exception Type: ValueError
+   Message: "Invalid method 'invalid_method'. Must be one of ['second_derivative', 'plateau', 'fixed']"
+
+================================================================================
+COMPARISON OF METHODS
+================================================================================
+
+Dataset: Sample 1 (5 natural loose clusters)
+  - second_derivative: k=3 (detects primary elbow)
+  - plateau (10%):    k=4 (stops when drop < 10%)
+  - fixed(k=5):       k=5 (enforces all 5 clusters)
+
+Dataset: Sample 2 (4 tight clusters in grid pattern)
+  - second_derivative: k=2 (groups by left/right)
+  - plateau (10%):    k=3 (stops when drop < 10%)
+  - fixed(k=4):       k=4 (enforces all 4 clusters)
+
+RECOMMENDATION
+--------------
+- Use 'plateau' when you want intuitive, interpretable results
+- Use 'second_derivative' when you want mathematical precision
+- Use 'fixed' when you know or have guessed the number of clusters
+
+================================================================================
+OUTPUT INFORMATION
+================================================================================
+
+The algorithm returns:
+  - k: Number of clusters detected/used
+  - centers: 2D coordinates of cluster centers (array of shape k×2)
+  - std_devs: Standard deviations per cluster (array of shape k×2)
+  - labels: Cluster assignment for each data point
+  - method_used: String indicating which method was applied
+
+Access results via:
+  results = kmeans.get_results()
+  print(results['k'])           # Number of clusters
+  print(results['centers'])     # Center coordinates
+  print(results['std_devs'])    # Standard deviations
+  print(results['labels'])      # Cluster assignments
+
+================================================================================
